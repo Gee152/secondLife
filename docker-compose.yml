@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: carol-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: carol
+      POSTGRES_PASSWORD: carol_dev_password
+      POSTGRES_DB: carol_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - carol_pgdata:/var/lib/postgresql/data
+      - ./supabase/init/00-auth-stub.sql:/docker-entrypoint-initdb.d/00-auth-stub.sql:ro
+      - ./supabase/migrations/0001_initial_schema.sql:/docker-entrypoint-initdb.d/01-initial-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carol -d carol_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  carol_pgdata:

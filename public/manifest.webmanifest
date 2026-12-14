@@ -1,0 +1,20 @@
+{
+  "name": "Dra. Ana Carolina — Agenda & Prontuário",
+  "short_name": "Dra. Carol",
+  "description": "Gestão ágil de agenda, confirmação via WhatsApp e prontuário pélvico offline-first.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
