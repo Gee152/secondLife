@@ -1,3 +1,5 @@
+import { supabase } from './supabase';
+
 const USERS_KEY = 'carol_auth_users';
 const TOKEN_KEY = 'carol_auth_jwt';
 const JWT_SECRET = 'carol-local-jwt-secret-v1';
@@ -79,8 +81,34 @@ export async function registerUser(params: {
   email: string;
   password: string;
 }): Promise<AuthSession> {
-  const users = getUsers();
   const normalizedEmail = params.email.trim().toLowerCase();
+  const trimmedName = params.name.trim();
+
+  if (supabase) {
+    const { data, error } = await supabase.auth.signUp({
+      email: normalizedEmail,
+      password: params.password,
+      options: { data: { name: trimmedName } },
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+    if (!data.user) {
+      throw new Error('Não foi possível criar a conta.');
+    }
+    const token = data.session?.access_token ?? '';
+    if (token) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+    }
+    return {
+      userId: data.user.id,
+      name: trimmedName,
+      email: data.user.email ?? normalizedEmail,
+      token,
+    };
+  }
+
+  const users = getUsers();
   if (users.some((u) => u.email === normalizedEmail)) {
     throw new Error('E-mail já cadastrado.');
   }
@@ -109,8 +137,29 @@ export async function loginUser(params: {
   email: string;
   password: string;
 }): Promise<AuthSession> {
-  const users = getUsers();
   const normalizedEmail = params.email.trim().toLowerCase();
+
+  if (supabase) {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: normalizedEmail,
+      password: params.password,
+    });
+    if (error || !data.user || !data.session) {
+      throw new Error('E-mail ou senha inválidos.');
+    }
+    const name =
+      (data.user.user_metadata?.name as string | undefined) ??
+      normalizedEmail.split('@')[0];
+    sessionStorage.setItem(TOKEN_KEY, data.session.access_token);
+    return {
+      userId: data.user.id,
+      name,
+      email: data.user.email ?? normalizedEmail,
+      token: data.session.access_token,
+    };
+  }
+
+  const users = getUsers();
   const user = users.find((u) => u.email === normalizedEmail);
   if (!user) {
     throw new Error('E-mail ou senha inválidos.');
@@ -156,4 +205,7 @@ export function getActiveSession(): AuthSession | null {
 
 export function clearAuthSession(): void {
   sessionStorage.removeItem(TOKEN_KEY);
+  if (supabase) {
+    void supabase.auth.signOut();
+  }
 }
