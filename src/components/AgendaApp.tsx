@@ -167,7 +167,11 @@ export const AgendaApp: React.FC = () => {
     );
     setOpenStatusId(null);
     if (session?.userId) {
-      await updateAppointmentStatusInDb(session.userId, id, status);
+      try {
+        await updateAppointmentStatusInDb(session.userId, id, status);
+      } catch (err) {
+        console.error('Erro ao atualizar status no Supabase:', err);
+      }
     }
   };
 
@@ -175,27 +179,36 @@ export const AgendaApp: React.FC = () => {
     let resolvedPatientId: string | undefined;
     const persistedList: Appointment[] = [];
 
-    for (const apt of savedList) {
-      const withPatient = resolvedPatientId
-        ? { ...apt, patientId: resolvedPatientId }
-        : apt;
-      const persisted = session?.userId
-        ? await saveAppointmentToDb(session.userId, withPatient)
-        : withPatient;
-      resolvedPatientId = persisted.patientId;
-      persistedList.push(persisted);
-    }
-
-    setAppointments((prev) => {
-      let next = [...prev];
-      for (const persisted of persistedList) {
-        const exists = next.some((a) => a.id === persisted.id);
-        next = exists
-          ? next.map((a) => (a.id === persisted.id ? persisted : a))
-          : [...next, persisted];
+    try {
+      for (const apt of savedList) {
+        const withPatient = resolvedPatientId
+          ? { ...apt, patientId: resolvedPatientId }
+          : apt;
+        const persisted = session?.userId
+          ? await saveAppointmentToDb(session.userId, withPatient)
+          : withPatient;
+        resolvedPatientId = persisted.patientId;
+        persistedList.push(persisted);
       }
-      return next;
-    });
+
+      setAppointments((prev) => {
+        let next = [...prev];
+        for (const persisted of persistedList) {
+          const exists = next.some((a) => a.id === persisted.id);
+          next = exists
+            ? next.map((a) => (a.id === persisted.id ? persisted : a))
+            : [...next, persisted];
+        }
+        return next;
+      });
+    } catch (err) {
+      console.error('Erro ao salvar no Supabase:', err);
+      alert(
+        err instanceof Error
+          ? `Erro ao salvar no banco: ${err.message}`
+          : 'Erro ao salvar no banco.'
+      );
+    }
   };
 
   const handleWhatsAppClick = async (apt: Appointment) => {
