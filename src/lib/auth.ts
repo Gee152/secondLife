@@ -130,11 +130,11 @@ export async function loginUser(params: {
     password: params.password,
   });
   if (error || !data.user || !data.session) {
-    if (error?.message?.toLowerCase().includes('email not confirmed')) {
-      throw new Error(
-        'E-mail ainda não confirmado. Verifique sua caixa de entrada ou desative "Confirm email" no Supabase.'
-      );
-    }
+    // if (error?.message?.toLowerCase().includes('email not confirmed')) {
+    //   throw new Error(
+    //     'E-mail ainda não confirmado. Verifique sua caixa de entrada ou desative "Confirm email" no Supabase.'
+    //   );
+    // }
     throw new Error('E-mail ou senha inválidos.');
   }
   const name =
