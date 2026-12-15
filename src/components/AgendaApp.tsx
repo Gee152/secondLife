@@ -385,6 +385,7 @@ export const AgendaApp: React.FC = () => {
           <AgendaDashboard
             appointments={appointments}
             statusLabels={STATUS_META}
+            onEditAppointment={(apt) => setEditingAppointment(apt)}
           />
         ) : (
           <>

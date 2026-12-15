@@ -5,6 +5,7 @@ import type { Appointment } from '../types/clinical';
 interface AgendaDashboardProps {
   appointments: Appointment[];
   statusLabels: Record<string, { label: string; badgeClass: string }>;
+  onEditAppointment?: (apt: Appointment) => void;
 }
 
 type PeriodView = 'day' | 'week' | 'month';
@@ -18,6 +19,7 @@ function toDateKey(d: Date): string {
 export const AgendaDashboard: React.FC<AgendaDashboardProps> = ({
   appointments,
   statusLabels,
+  onEditAppointment,
 }) => {
   const [view, setView] = useState<PeriodView>('week');
   const [reportChannel, setReportChannel] = useState<'whatsapp' | 'email' | null>(null);
@@ -343,9 +345,13 @@ export const AgendaDashboard: React.FC<AgendaDashboardProps> = ({
                         minute: '2-digit',
                       })}
                     </span>
-                    <span className="text-sm font-semibold text-slate-900">
+                    <button
+                      type="button"
+                      onClick={() => onEditAppointment?.(apt)}
+                      className="text-left text-sm font-semibold text-slate-900 hover:text-teal-700 hover:underline"
+                    >
                       {apt.patientName}
-                    </span>
+                    </button>
                   </div>
                   {apt.notes && (
                     <p className="text-[11px] text-slate-500">{apt.notes}</p>
