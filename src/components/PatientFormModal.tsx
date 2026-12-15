@@ -17,7 +17,7 @@ import type { Appointment, AppointmentStatus } from '../types/clinical';
 interface PatientFormModalProps {
   initialAppointment?: Appointment | null;
   onClose: () => void;
-  onSave: (appointment: Appointment) => void;
+  onSave: (appointments: Appointment[]) => void;
 }
 
 function formatPhoneInput(value: string): string {
@@ -60,20 +60,24 @@ const WEEKDAYS = [
   { day: 6, short: 'S', label: 'Sábado' },
 ];
 
-function getNextDateForWeekdays(days: number[]): string {
-  const base = new Date();
+function getDatesForWeekdays(baseDateStr: string, days: number[]): string[] {
+  if (days.length === 0) return [baseDateStr];
+  const [y, m, d] = baseDateStr.split('-').map(Number);
+  const base = new Date(y, m - 1, d);
   base.setHours(0, 0, 0, 0);
+
+  const dates: string[] = [];
   for (let offset = 0; offset < 7; offset++) {
     const candidate = new Date(base);
     candidate.setDate(base.getDate() + offset);
     if (days.includes(candidate.getDay())) {
-      const y = candidate.getFullYear();
-      const m = String(candidate.getMonth() + 1).padStart(2, '0');
-      const d = String(candidate.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
+      const cy = candidate.getFullYear();
+      const cm = String(candidate.getMonth() + 1).padStart(2, '0');
+      const cd = String(candidate.getDate()).padStart(2, '0');
+      dates.push(`${cy}-${cm}-${cd}`);
     }
   }
-  return defaultTomorrowDate();
+  return dates.length > 0 ? dates : [baseDateStr];
 }
 
 const STATUS_OPTIONS: { value: AppointmentStatus; label: string }[] = [
@@ -147,14 +151,17 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
     return WEEKDAYS.filter((w) => labels.includes(w.label)).map((w) => w.day);
   });
   const [notes, setNotes] = useState(initialAppointment?.notes ?? '');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const toggleWeekday = (day: number) => {
+    setFormError(null);
     const next = selectedWeekdays.includes(day)
       ? selectedWeekdays.filter((d) => d !== day)
       : [...selectedWeekdays, day].sort((a, b) => a - b);
     setSelectedWeekdays(next);
     if (next.length > 0) {
-      const nextDate = getNextDateForWeekdays(next);
+      const todayStr = new Date().toISOString().split('T')[0];
+      const nextDate = getDatesForWeekdays(todayStr, next)[0];
       setDate(nextDate);
       const [y, m] = nextDate.split('-').map(Number);
       setPickerMonth(new Date(y, m - 1, 1));
@@ -177,8 +184,23 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+
     const cleanPhone = phone.replace(/\D/g, '');
-    if (!fullName.trim() || cleanPhone.length < 10) return;
+    if (!fullName.trim()) {
+      setFormError('Informe o nome completo da paciente.');
+      return;
+    }
+    if (cleanPhone.length < 10) {
+      setFormError('Informe um telefone WhatsApp válido com DDD.');
+      return;
+    }
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (date < todayStr) {
+      setFormError('Não é possível agendar em uma data passada.');
+      return;
+    }
 
     const frequencyLabel =
       selectedWeekdays.length > 0
@@ -187,19 +209,28 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
             .join(', ')
         : undefined;
 
-    const scheduledAt = new Date(`${date}T${time}:00`).toISOString();
-    onSave({
-      id: initialAppointment?.id ?? `apt-${Date.now()}`,
-      patientId: initialAppointment?.patientId ?? `pat-${Date.now()}`,
+    const targetDates =
+      !initialAppointment && selectedWeekdays.length > 0
+        ? getDatesForWeekdays(date, selectedWeekdays)
+        : [date];
+
+    const sharedPatientId =
+      initialAppointment?.patientId ?? `pat-${Date.now()}`;
+
+    const appointmentsToSave: Appointment[] = targetDates.map((d, idx) => ({
+      id: initialAppointment?.id ?? `apt-${Date.now()}-${idx}`,
+      patientId: sharedPatientId,
       patientName: fullName.trim(),
       patientPhone: cleanPhone,
       planType,
-      scheduledAt,
+      scheduledAt: new Date(`${d}T${time}:00`).toISOString(),
       durationMinutes: initialAppointment?.durationMinutes ?? 40,
       status,
       attendanceFrequency: frequencyLabel,
       notes: notes.trim() || undefined,
-    });
+    }));
+
+    onSave(appointmentsToSave);
     onClose();
   };
 
@@ -570,6 +601,12 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
               })}
             </div>
           </div>
+
+          {formError && (
+            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+              {formError}
+            </p>
+          )}
 
           <button
             type="submit"

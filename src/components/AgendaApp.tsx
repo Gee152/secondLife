@@ -171,15 +171,30 @@ export const AgendaApp: React.FC = () => {
     }
   };
 
-  const handleSaveAppointment = async (savedApt: Appointment) => {
-    const persisted = session?.userId
-      ? await saveAppointmentToDb(session.userId, savedApt)
-      : savedApt;
+  const handleSaveAppointment = async (savedList: Appointment[]) => {
+    let resolvedPatientId: string | undefined;
+    const persistedList: Appointment[] = [];
+
+    for (const apt of savedList) {
+      const withPatient = resolvedPatientId
+        ? { ...apt, patientId: resolvedPatientId }
+        : apt;
+      const persisted = session?.userId
+        ? await saveAppointmentToDb(session.userId, withPatient)
+        : withPatient;
+      resolvedPatientId = persisted.patientId;
+      persistedList.push(persisted);
+    }
+
     setAppointments((prev) => {
-      const exists = prev.some((a) => a.id === persisted.id);
-      return exists
-        ? prev.map((a) => (a.id === persisted.id ? persisted : a))
-        : [...prev, persisted];
+      let next = [...prev];
+      for (const persisted of persistedList) {
+        const exists = next.some((a) => a.id === persisted.id);
+        next = exists
+          ? next.map((a) => (a.id === persisted.id ? persisted : a))
+          : [...next, persisted];
+      }
+      return next;
     });
   };
 
