@@ -50,14 +50,31 @@ const TIME_SLOTS = [
   '16:30', '17:00', '17:30', '18:00', '18:30', '19:00',
 ];
 
-const FREQUENCY_OPTIONS = [
-  '1x por semana',
-  '2x por semana',
-  '3x por semana',
-  'Quinzenal',
-  'Mensal',
-  'Avaliação única',
+const WEEKDAYS = [
+  { day: 0, short: 'D', label: 'Domingo' },
+  { day: 1, short: 'S', label: 'Segunda' },
+  { day: 2, short: 'T', label: 'Terça' },
+  { day: 3, short: 'Q', label: 'Quarta' },
+  { day: 4, short: 'Q', label: 'Quinta' },
+  { day: 5, short: 'S', label: 'Sexta' },
+  { day: 6, short: 'S', label: 'Sábado' },
 ];
+
+function getNextDateForWeekdays(days: number[]): string {
+  const base = new Date();
+  base.setHours(0, 0, 0, 0);
+  for (let offset = 0; offset < 7; offset++) {
+    const candidate = new Date(base);
+    candidate.setDate(base.getDate() + offset);
+    if (days.includes(candidate.getDay())) {
+      const y = candidate.getFullYear();
+      const m = String(candidate.getMonth() + 1).padStart(2, '0');
+      const d = String(candidate.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+  }
+  return defaultTomorrowDate();
+}
 
 const STATUS_OPTIONS: { value: AppointmentStatus; label: string }[] = [
   { value: 'a_confirmar', label: 'A confirmar' },
@@ -122,10 +139,27 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
   );
   const [addingPlan, setAddingPlan] = useState(false);
   const [newPlanName, setNewPlanName] = useState('');
-  const [attendanceFrequency, setAttendanceFrequency] = useState(
-    initialAppointment?.attendanceFrequency ?? ''
-  );
+  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>(() => {
+    if (!initialAppointment?.attendanceFrequency) return [];
+    const labels = initialAppointment.attendanceFrequency
+      .split(',')
+      .map((s) => s.trim());
+    return WEEKDAYS.filter((w) => labels.includes(w.label)).map((w) => w.day);
+  });
   const [notes, setNotes] = useState(initialAppointment?.notes ?? '');
+
+  const toggleWeekday = (day: number) => {
+    const next = selectedWeekdays.includes(day)
+      ? selectedWeekdays.filter((d) => d !== day)
+      : [...selectedWeekdays, day].sort((a, b) => a - b);
+    setSelectedWeekdays(next);
+    if (next.length > 0) {
+      const nextDate = getNextDateForWeekdays(next);
+      setDate(nextDate);
+      const [y, m] = nextDate.split('-').map(Number);
+      setPickerMonth(new Date(y, m - 1, 1));
+    }
+  };
 
   const handleAddPlan = () => {
     const trimmed = newPlanName.trim();
@@ -146,6 +180,13 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
     const cleanPhone = phone.replace(/\D/g, '');
     if (!fullName.trim() || cleanPhone.length < 10) return;
 
+    const frequencyLabel =
+      selectedWeekdays.length > 0
+        ? WEEKDAYS.filter((w) => selectedWeekdays.includes(w.day))
+            .map((w) => w.label)
+            .join(', ')
+        : undefined;
+
     const scheduledAt = new Date(`${date}T${time}:00`).toISOString();
     onSave({
       id: initialAppointment?.id ?? `apt-${Date.now()}`,
@@ -156,7 +197,7 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
       scheduledAt,
       durationMinutes: initialAppointment?.durationMinutes ?? 40,
       status,
-      attendanceFrequency: attendanceFrequency || undefined,
+      attendanceFrequency: frequencyLabel,
       notes: notes.trim() || undefined,
     });
     onClose();
@@ -503,28 +544,27 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
           </label>
 
           <div className="block text-xs font-medium text-slate-600">
-            <span>Quantas vezes atende esse paciente?</span>
-            <div className="mt-1.5 grid grid-cols-2 gap-2">
-              {FREQUENCY_OPTIONS.map((option) => {
-                const checked = attendanceFrequency === option;
+            <span>Dias da semana que atende esse paciente</span>
+            <div className="mt-1.5 grid grid-cols-7 gap-1.5">
+              {WEEKDAYS.map(({ day, short, label }) => {
+                const checked = selectedWeekdays.includes(day);
                 return (
                   <label
-                    key={option}
-                    className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                    key={day}
+                    title={label}
+                    className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border py-2 text-xs font-semibold transition ${
                       checked
                         ? 'border-teal-600 bg-teal-50 text-teal-800'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
-                      onChange={() =>
-                        setAttendanceFrequency(checked ? '' : option)
-                      }
-                      className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700 accent-teal-700"
+                      onChange={() => toggleWeekday(day)}
+                      className="sr-only"
                     />
-                    <span>{option}</span>
+                    <span>{short}</span>
                   </label>
                 );
               })}
