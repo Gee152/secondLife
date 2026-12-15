@@ -19,16 +19,11 @@ import type {
   PelvicRecord,
 } from '../types/clinical';
 import {
-  INITIAL_APPOINTMENTS,
-  INITIAL_PELVIC_RECORDS,
-} from '../data/mockClinicalData';
-import {
-  clearAllOfflineData,
-  loadAppointmentsOffline,
-  loadPelvicRecordsOffline,
-  saveAppointmentsOffline,
-  savePelvicRecordsOffline,
-} from '../lib/offlineDb';
+  loadClinicalData,
+  saveAppointmentToDb,
+  savePelvicRecordToDb,
+  updateAppointmentStatusInDb,
+} from '../lib/clinicalDb';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 import { ProntuarioSheet } from './ProntuarioSheet';
 import { PatientFormModal } from './PatientFormModal';
@@ -82,12 +77,8 @@ interface BeforeInstallPromptEvent extends Event {
 
 export const AgendaApp: React.FC = () => {
   const [dayFilter, setDayFilter] = useState<DayFilter>('tomorrow');
-  const [appointments, setAppointments] = useState<Appointment[]>(
-    INITIAL_APPOINTMENTS
-  );
-  const [records, setRecords] = useState<PelvicRecord[]>(
-    INITIAL_PELVIC_RECORDS
-  );
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [records, setRecords] = useState<PelvicRecord[]>([]);
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [authChecked, setAuthChecked] = useState<boolean>(false);
@@ -119,22 +110,30 @@ export const AgendaApp: React.FC = () => {
     };
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
 
-    (async () => {
-      const cached = await loadAppointmentsOffline();
-      if (cached.length > 0) {
-        setAppointments(cached);
-      } else {
-        await saveAppointmentsOffline(INITIAL_APPOINTMENTS);
-        await savePelvicRecordsOffline(INITIAL_PELVIC_RECORDS);
-      }
-    })();
-
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
     };
   }, []);
+
+  useEffect(() => {
+    if (!session?.userId) {
+      setAppointments([]);
+      setRecords([]);
+      return;
+    }
+
+    (async () => {
+      try {
+        const data = await loadClinicalData(session.userId);
+        setAppointments(data.appointments);
+        setRecords(data.records);
+      } catch (err) {
+        console.error('Erro ao carregar dados do Supabase:', err);
+      }
+    })();
+  }, [session?.userId]);
 
   const filteredAppointments = useMemo(() => {
     if (dayFilter === 'dashboard') return [];
@@ -163,21 +162,25 @@ export const AgendaApp: React.FC = () => {
   }, [filteredAppointments]);
 
   const updateStatus = async (id: string, status: AppointmentStatus) => {
-    const updated = appointments.map((a) =>
-      a.id === id ? { ...a, status } : a
+    setAppointments((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, status } : a))
     );
-    setAppointments(updated);
     setOpenStatusId(null);
-    await saveAppointmentsOffline(updated);
+    if (session?.userId) {
+      await updateAppointmentStatusInDb(session.userId, id, status);
+    }
   };
 
   const handleSaveAppointment = async (savedApt: Appointment) => {
-    const exists = appointments.some((a) => a.id === savedApt.id);
-    const updated = exists
-      ? appointments.map((a) => (a.id === savedApt.id ? savedApt : a))
-      : [...appointments, savedApt];
-    setAppointments(updated);
-    await saveAppointmentsOffline(updated);
+    const persisted = session?.userId
+      ? await saveAppointmentToDb(session.userId, savedApt)
+      : savedApt;
+    setAppointments((prev) => {
+      const exists = prev.some((a) => a.id === persisted.id);
+      return exists
+        ? prev.map((a) => (a.id === persisted.id ? persisted : a))
+        : [...prev, persisted];
+    });
   };
 
   const handleWhatsAppClick = async (apt: Appointment) => {
@@ -190,32 +193,27 @@ export const AgendaApp: React.FC = () => {
   };
 
   const handleOpenProntuario = async (apt: Appointment) => {
-    const offlineRecs = await loadPelvicRecordsOffline(apt.patientId);
-    if (offlineRecs.length > 0) {
-      setRecords((prev) => {
-        const others = prev.filter((r) => r.patientId !== apt.patientId);
-        return [...offlineRecs, ...others];
-      });
-    }
     setSelectedPatient({ id: apt.patientId, name: apt.patientName });
   };
 
   const handleAddRecord = async (
     newRec: Omit<PelvicRecord, 'id' | 'recordedAt'>
   ) => {
-    const record: PelvicRecord = {
+    const draft: PelvicRecord = {
       ...newRec,
       id: `rec-${Date.now()}`,
       recordedAt: new Date().toISOString(),
     };
-    const updated = [record, ...records];
-    setRecords(updated);
-    await savePelvicRecordsOffline(updated);
+    const persisted = session?.userId
+      ? await savePelvicRecordToDb(session.userId, draft)
+      : draft;
+    setRecords((prev) => [persisted, ...prev]);
   };
 
   const handleLockAndClear = async () => {
     clearAuthSession();
-    await clearAllOfflineData();
+    setAppointments([]);
+    setRecords([]);
     setSession(null);
   };
 
