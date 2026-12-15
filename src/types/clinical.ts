@@ -24,6 +24,7 @@ export interface Appointment {
   scheduledAt: string; // ISO string
   durationMinutes: number;
   status: AppointmentStatus;
+  attendanceFrequency?: string;
   notes?: string;
   whatsappSentAt?: string;
 }

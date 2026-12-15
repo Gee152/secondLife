@@ -50,6 +50,15 @@ const TIME_SLOTS = [
   '16:30', '17:00', '17:30', '18:00', '18:30', '19:00',
 ];
 
+const FREQUENCY_OPTIONS = [
+  '1x por semana',
+  '2x por semana',
+  '3x por semana',
+  'Quinzenal',
+  'Mensal',
+  'Avaliação única',
+];
+
 const STATUS_OPTIONS: { value: AppointmentStatus; label: string }[] = [
   { value: 'a_confirmar', label: 'A confirmar' },
   { value: 'confirmado', label: 'Confirmado' },
@@ -113,6 +122,9 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
   );
   const [addingPlan, setAddingPlan] = useState(false);
   const [newPlanName, setNewPlanName] = useState('');
+  const [attendanceFrequency, setAttendanceFrequency] = useState(
+    initialAppointment?.attendanceFrequency ?? ''
+  );
   const [notes, setNotes] = useState(initialAppointment?.notes ?? '');
 
   const handleAddPlan = () => {
@@ -144,6 +156,7 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
       scheduledAt,
       durationMinutes: initialAppointment?.durationMinutes ?? 40,
       status,
+      attendanceFrequency: attendanceFrequency || undefined,
       notes: notes.trim() || undefined,
     });
     onClose();
@@ -488,6 +501,35 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
               className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900"
             />
           </label>
+
+          <div className="block text-xs font-medium text-slate-600">
+            <span>Quantas vezes atende esse paciente?</span>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              {FREQUENCY_OPTIONS.map((option) => {
+                const checked = attendanceFrequency === option;
+                return (
+                  <label
+                    key={option}
+                    className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                      checked
+                        ? 'border-teal-600 bg-teal-50 text-teal-800'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setAttendanceFrequency(checked ? '' : option)
+                      }
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700 accent-teal-700"
+                    />
+                    <span>{option}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
 
           <button
             type="submit"
