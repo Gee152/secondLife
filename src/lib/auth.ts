@@ -81,103 +81,67 @@ export async function registerUser(params: {
   email: string;
   password: string;
 }): Promise<AuthSession> {
+  if (!supabase) {
+    throw new Error(
+      'Supabase não configurado. Verifique PUBLIC_SUPABASE_URL e PUBLIC_SUPABASE_ANON_KEY.'
+    );
+  }
+
   const normalizedEmail = params.email.trim().toLowerCase();
   const trimmedName = params.name.trim();
 
-  if (supabase) {
-    const { data, error } = await supabase.auth.signUp({
-      email: normalizedEmail,
-      password: params.password,
-      options: { data: { name: trimmedName } },
-    });
-    if (error) {
-      throw new Error(error.message);
-    }
-    if (!data.user) {
-      throw new Error('Não foi possível criar a conta.');
-    }
-    const token = data.session?.access_token ?? '';
-    if (token) {
-      sessionStorage.setItem(TOKEN_KEY, token);
-    }
-    return {
-      userId: data.user.id,
-      name: trimmedName,
-      email: data.user.email ?? normalizedEmail,
-      token,
-    };
-  }
-
-  const users = getUsers();
-  if (users.some((u) => u.email === normalizedEmail)) {
-    throw new Error('E-mail já cadastrado.');
-  }
-
-  const salt = toBase64Url(crypto.getRandomValues(new Uint8Array(12)));
-  const passwordHash = await hashPassword(params.password, salt);
-  const user: StoredUser = {
-    id: `usr-${Date.now()}`,
-    name: params.name.trim(),
+  const { data, error } = await supabase.auth.signUp({
     email: normalizedEmail,
-    passwordHash,
-  };
-
-  localStorage.setItem(USERS_KEY, JSON.stringify([...users, user]));
-  const token = await signJwt({
-    sub: user.id,
-    name: user.name,
-    email: user.email,
+    password: params.password,
+    options: { data: { name: trimmedName } },
   });
-  sessionStorage.setItem(TOKEN_KEY, token);
-
-  return { userId: user.id, name: user.name, email: user.email, token };
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!data.user) {
+    throw new Error('Não foi possível criar a conta.');
+  }
+  const token = data.session?.access_token ?? '';
+  if (token) {
+    sessionStorage.setItem(TOKEN_KEY, token);
+  }
+  return {
+    userId: data.user.id,
+    name: trimmedName,
+    email: data.user.email ?? normalizedEmail,
+    token,
+  };
 }
 
 export async function loginUser(params: {
   email: string;
   password: string;
 }): Promise<AuthSession> {
+  if (!supabase) {
+    throw new Error(
+      'Supabase não configurado. Verifique PUBLIC_SUPABASE_URL e PUBLIC_SUPABASE_ANON_KEY.'
+    );
+  }
+
   const normalizedEmail = params.email.trim().toLowerCase();
 
-  if (supabase) {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: normalizedEmail,
-      password: params.password,
-    });
-    if (error || !data.user || !data.session) {
-      throw new Error('E-mail ou senha inválidos.');
-    }
-    const name =
-      (data.user.user_metadata?.name as string | undefined) ??
-      normalizedEmail.split('@')[0];
-    sessionStorage.setItem(TOKEN_KEY, data.session.access_token);
-    return {
-      userId: data.user.id,
-      name,
-      email: data.user.email ?? normalizedEmail,
-      token: data.session.access_token,
-    };
-  }
-
-  const users = getUsers();
-  const user = users.find((u) => u.email === normalizedEmail);
-  if (!user) {
-    throw new Error('E-mail ou senha inválidos.');
-  }
-
-  const valid = await verifyPassword(params.password, user.passwordHash);
-  if (!valid) {
-    throw new Error('E-mail ou senha inválidos.');
-  }
-
-  const token = await signJwt({
-    sub: user.id,
-    name: user.name,
-    email: user.email,
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: normalizedEmail,
+    password: params.password,
   });
-  sessionStorage.setItem(TOKEN_KEY, token);
-
-  return { userId: user.id, name: user.name, email: user.email, token };
+  if (error || !data.user || !data.session) {
+    throw new Error('E-mail ou senha inválidos.');
+  }
+  const name =
+    (data.user.user_metadata?.name as string | undefined) ??
+    normalizedEmail.split('@')[0];
+  sessionStorage.setItem(TOKEN_KEY, data.session.access_token);
+  return {
+    userId: data.user.id,
+    name,
+    email: data.user.email ?? normalizedEmail,
+    token: data.session.access_token,
+  };
 }
 
 export function getActiveSession(): AuthSession | null {
