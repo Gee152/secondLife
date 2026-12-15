@@ -16,6 +16,8 @@ import type { Appointment, AppointmentStatus } from '../types/clinical';
 
 interface PatientFormModalProps {
   initialAppointment?: Appointment | null;
+  patientAppointments?: Appointment[];
+  onOpenProntuario?: () => void;
   onClose: () => void;
   onSave: (appointments: Appointment[]) => void;
 }
@@ -91,6 +93,8 @@ const STATUS_OPTIONS: { value: AppointmentStatus; label: string }[] = [
 
 export const PatientFormModal: React.FC<PatientFormModalProps> = ({
   initialAppointment,
+  patientAppointments = [],
+  onOpenProntuario,
   onClose,
   onSave,
 }) => {
@@ -144,11 +148,22 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
   const [addingPlan, setAddingPlan] = useState(false);
   const [newPlanName, setNewPlanName] = useState('');
   const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>(() => {
-    if (!initialAppointment?.attendanceFrequency) return [];
-    const labels = initialAppointment.attendanceFrequency
-      .split(',')
-      .map((s) => s.trim());
-    return WEEKDAYS.filter((w) => labels.includes(w.label)).map((w) => w.day);
+    const days = new Set<number>();
+    if (initialAppointment?.attendanceFrequency) {
+      const labels = initialAppointment.attendanceFrequency
+        .split(',')
+        .map((s) => s.trim());
+      WEEKDAYS.filter((w) => labels.includes(w.label)).forEach((w) =>
+        days.add(w.day)
+      );
+    }
+    for (const apt of patientAppointments) {
+      days.add(new Date(apt.scheduledAt).getDay());
+    }
+    if (days.size === 0 && initialAppointment?.scheduledAt) {
+      days.add(new Date(initialAppointment.scheduledAt).getDay());
+    }
+    return Array.from(days).sort((a, b) => a - b);
   });
   const [notes, setNotes] = useState(initialAppointment?.notes ?? '');
   const [formError, setFormError] = useState<string | null>(null);
@@ -606,6 +621,19 @@ export const PatientFormModal: React.FC<PatientFormModalProps> = ({
             <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
               {formError}
             </p>
+          )}
+
+          {initialAppointment && onOpenProntuario && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenProntuario();
+              }}
+              className="w-full rounded-2xl border border-teal-200 bg-teal-50 py-2.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+            >
+              Ver Histórico de Evolução (Prontuário)
+            </button>
           )}
 
           <button

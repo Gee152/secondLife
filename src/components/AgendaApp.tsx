@@ -566,6 +566,18 @@ export const AgendaApp: React.FC = () => {
       {(showNewPatient || editingAppointment) && (
         <PatientFormModal
           initialAppointment={editingAppointment}
+          patientAppointments={
+            editingAppointment
+              ? appointments.filter(
+                  (a) => a.patientId === editingAppointment.patientId
+                )
+              : []
+          }
+          onOpenProntuario={
+            editingAppointment
+              ? () => handleOpenProntuario(editingAppointment)
+              : undefined
+          }
           onClose={() => {
             setShowNewPatient(false);
             setEditingAppointment(null);
