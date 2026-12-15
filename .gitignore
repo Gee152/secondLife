@@ -28,3 +28,9 @@ supabase/.temp/
 
 # jetbrains setting folder
 .idea/
+
+docs/
+supabase/init/
+supabase/migrations/
+AGENTS.md
+.env.example
